@@ -1,0 +1,6 @@
+{
+  "name": "Storybook Sketch",
+  "description": "Generate children's book illustration concepts, story captions, and color palettes from scene descriptions using Imagen 4 and Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
