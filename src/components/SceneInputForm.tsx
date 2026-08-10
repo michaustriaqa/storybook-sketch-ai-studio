@@ -208,7 +208,7 @@ export const SceneInputForm: React.FC<SceneInputFormProps> = ({
           </button>
           {isLoading && (
             <p className="text-center text-xs text-[#92400E] mt-3 animate-pulse font-bold uppercase tracking-wider">
-              Rendering children's book concept with Gemini story writer and Imagen 4 model...
+              Rendering children's book concept with Gemini story writer and Nano Banana model...
             </p>
           )}
         </div>

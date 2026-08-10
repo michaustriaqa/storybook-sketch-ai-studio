@@ -109,7 +109,7 @@ function formatUserFriendlyError(rawError: any): string {
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
-    model: "imagen-4.0-generate-001",
+    model: "gemini-2.5-flash-image",
     timestamp: new Date().toISOString(),
   });
 });
@@ -125,7 +125,7 @@ app.post("/api/generate-storybook", async (req, res) => {
 
     const ai = getAI();
 
-    // Step 1: Use Gemini to create story caption, color palette, title, and enhanced Imagen prompt
+    // Step 1: Use Gemini to create story caption, color palette, title, and enhanced image prompt
     const metaPrompt = `You are a world-class children's book author and art director.
 A user gave this scene description for a children's book illustration:
 "${sceneDescription}"
@@ -147,7 +147,7 @@ Generate a comprehensive Storybook Concept matching this scene. Return JSON adhe
     - role: The role of this color in the illustration (e.g., "Main Light", "Background Sky", "Accent Fur")`;
 
     let geminiMeta: any = null;
-    const geminiModels = ["gemini-2.5-flash", "gemini-2.5-pro"];
+    const geminiModels = ["gemini-3.6-flash", "gemini-3.1-pro-preview", "gemini-flash-latest"];
 
     for (const gModel of geminiModels) {
       try {
@@ -196,7 +196,7 @@ Generate a comprehensive Storybook Concept matching this scene. Return JSON adhe
         geminiMeta = JSON.parse(rawText);
         if (geminiMeta) break;
       } catch (gErr: any) {
-        console.warn(`Gemini metadata generation attempt (${gModel}) notice:`, gErr?.message || gErr);
+        // Silently continue to next model in list
       }
     }
 
@@ -220,60 +220,37 @@ Generate a comprehensive Storybook Concept matching this scene. Return JSON adhe
       };
     }
 
-    // Map aspect ratio string to valid Imagen ratio ("1:1", "4:3", "3:4", "16:9", "9:16")
+    // Map aspect ratio string
     const validAspectRatios = ["1:1", "4:3", "3:4", "16:9", "9:16"];
     const targetAspectRatio = validAspectRatios.includes(aspectRatio) ? aspectRatio : "1:1";
 
-    // Step 2: Attempt image generation with Imagen 4.0, fallback to Nano Banana if Imagen fails
-    const primaryImagenModel = "imagen-4.0-generate-001";
+    // Step 2: Image generation with Nano Banana (gemini-2.5-flash-image) using generateContent
+    const nanoModels = ["gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"];
     let imageBase64: string | null = null;
-    let imagenError: string | null = null;
-    let actualModelUsed: string = primaryImagenModel;
+    let imageError: string | null = null;
+    let actualModelUsed: string = "gemini-2.5-flash-image";
 
-    try {
-      const imageResult = await ai.models.generateImages({
-        model: primaryImagenModel,
-        prompt: geminiMeta.enhancedPrompt || sceneDescription,
-        config: {
-          numberOfImages: 1,
-          outputMimeType: "image/png",
-          aspectRatio: targetAspectRatio as any,
-        },
-      });
+    const promptText = geminiMeta.enhancedPrompt || sceneDescription;
 
-      const genImage = imageResult.generatedImages?.[0]?.image;
-      if (genImage?.imageBytes) {
-        imageBase64 = `data:image/png;base64,${genImage.imageBytes}`;
-      } else {
-        imagenError = `Model '${primaryImagenModel}' returned no image bytes.`;
-      }
-    } catch (iErr: any) {
-      imagenError = iErr?.message || String(iErr) || `Failed to generate image with model ${primaryImagenModel}`;
-    }
+    for (const nanoModel of nanoModels) {
+      try {
+        const nanoRes = await ai.models.generateContent({
+          model: nanoModel,
+          contents: promptText,
+        });
 
-    // Fallback to Nano Banana (gemini-2.5-flash-image) if Imagen failed
-    if (!imageBase64) {
-      console.warn("Imagen failed. Attempting fallback to Nano Banana (gemini-2.5-flash-image)...");
-      const nanoFallbackModels = ["gemini-2.5-flash-image", "gemini-3.1-flash-image"];
-      for (const nanoModel of nanoFallbackModels) {
-        try {
-          const nanoRes = await ai.models.generateContent({
-            model: nanoModel,
-            contents: geminiMeta.enhancedPrompt || sceneDescription,
-          });
-          const parts = nanoRes.candidates?.[0]?.content?.parts || [];
-          for (const part of parts) {
-            if (part.inlineData && part.inlineData.data) {
-              const mime = part.inlineData.mimeType || "image/png";
-              imageBase64 = `data:${mime};base64,${part.inlineData.data}`;
-              actualModelUsed = nanoModel;
-              break;
-            }
+        const parts = nanoRes.candidates?.[0]?.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData && part.inlineData.data) {
+            const mime = part.inlineData.mimeType || "image/png";
+            imageBase64 = `data:${mime};base64,${part.inlineData.data}`;
+            actualModelUsed = nanoModel;
+            break;
           }
-          if (imageBase64) break;
-        } catch (nErr: any) {
-          console.warn(`Nano Banana fallback (${nanoModel}) notice:`, nErr?.message || nErr);
         }
+        if (imageBase64) break;
+      } catch (nErr: any) {
+        imageError = nErr?.message || String(nErr);
       }
     }
 
@@ -288,12 +265,12 @@ Generate a comprehensive Storybook Concept matching this scene. Return JSON adhe
       });
     } else {
       // Clean, non-technical human-readable error response
-      const cleanErr = formatUserFriendlyError(imagenError);
+      const cleanErr = formatUserFriendlyError(imageError);
       return res.status(200).json({
         success: false,
         error: cleanErr,
         metadata: geminiMeta,
-        modelUsed: primaryImagenModel,
+        modelUsed: "gemini-2.5-flash-image",
         aspectRatio: targetAspectRatio,
         generatedAt: new Date().toISOString(),
       });
@@ -306,67 +283,43 @@ Generate a comprehensive Storybook Concept matching this scene. Return JSON adhe
   }
 });
 
-// Endpoint to retry ONLY the Imagen call using existing prompt metadata
-app.post("/api/retry-imagen", async (req, res) => {
+// Endpoint to retry image generation using Nano Banana
+app.post(["/api/retry-image", "/api/retry-imagen"], async (req, res) => {
   try {
     const { enhancedPrompt, aspectRatio = "1:1" } = req.body;
 
     if (!enhancedPrompt) {
-      return res.status(400).json({ error: "Missing enhancedPrompt for Imagen retry." });
+      return res.status(400).json({ error: "Missing enhancedPrompt for image retry." });
     }
 
     const ai = getAI();
     const validAspectRatios = ["1:1", "4:3", "3:4", "16:9", "9:16"];
     const targetAspectRatio = validAspectRatios.includes(aspectRatio) ? aspectRatio : "1:1";
 
-    const primaryImagenModel = "imagen-4.0-generate-001";
+    const nanoModels = ["gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"];
     let retryImageBase64: string | null = null;
-    let actualModelUsed: string = primaryImagenModel;
+    let actualModelUsed: string = "gemini-2.5-flash-image";
     let retryErr: string | null = null;
 
-    try {
-      const imageResult = await ai.models.generateImages({
-        model: primaryImagenModel,
-        prompt: enhancedPrompt,
-        config: {
-          numberOfImages: 1,
-          outputMimeType: "image/png",
-          aspectRatio: targetAspectRatio as any,
-        },
-      });
+    for (const nanoModel of nanoModels) {
+      try {
+        const nanoRes = await ai.models.generateContent({
+          model: nanoModel,
+          contents: enhancedPrompt,
+        });
 
-      const genImage = imageResult.generatedImages?.[0]?.image;
-      if (genImage?.imageBytes) {
-        retryImageBase64 = `data:image/png;base64,${genImage.imageBytes}`;
-      } else {
-        retryErr = `Model '${primaryImagenModel}' returned no image bytes.`;
-      }
-    } catch (iErr: any) {
-      retryErr = iErr?.message || String(iErr) || "Imagen retry failed.";
-    }
-
-    if (!retryImageBase64) {
-      console.warn("Imagen retry failed. Attempting fallback to Nano Banana...");
-      const nanoFallbackModels = ["gemini-2.5-flash-image", "gemini-3.1-flash-image"];
-      for (const nanoModel of nanoFallbackModels) {
-        try {
-          const nanoRes = await ai.models.generateContent({
-            model: nanoModel,
-            contents: enhancedPrompt,
-          });
-          const parts = nanoRes.candidates?.[0]?.content?.parts || [];
-          for (const part of parts) {
-            if (part.inlineData && part.inlineData.data) {
-              const mime = part.inlineData.mimeType || "image/png";
-              retryImageBase64 = `data:${mime};base64,${part.inlineData.data}`;
-              actualModelUsed = nanoModel;
-              break;
-            }
+        const parts = nanoRes.candidates?.[0]?.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData && part.inlineData.data) {
+            const mime = part.inlineData.mimeType || "image/png";
+            retryImageBase64 = `data:${mime};base64,${part.inlineData.data}`;
+            actualModelUsed = nanoModel;
+            break;
           }
-          if (retryImageBase64) break;
-        } catch (nErr: any) {
-          console.warn(`Nano Banana retry fallback (${nanoModel}) notice:`, nErr?.message || nErr);
         }
+        if (retryImageBase64) break;
+      } catch (nErr: any) {
+        retryErr = nErr?.message || String(nErr);
       }
     }
 
@@ -380,7 +333,7 @@ app.post("/api/retry-imagen", async (req, res) => {
       return res.json({
         success: false,
         error: formatUserFriendlyError(retryErr),
-        modelUsed: primaryImagenModel,
+        modelUsed: "gemini-2.5-flash-image",
       });
     }
   } catch (err: any) {

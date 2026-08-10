@@ -33,10 +33,10 @@ export const Header: React.FC<HeaderProps> = ({ savedCount, onOpenGallery }) => 
 
         {/* Status Pill & Gallery Trigger */}
         <div className="flex items-center space-x-3">
-          {/* Imagen Model Badge Label */}
+          {/* Nano Banana Model Badge Label */}
           <div className="hidden md:flex items-center space-x-2 px-3.5 py-1.5 bg-[#FDE68A] text-[#78350F] border-2 border-[#F59E0B] rounded-full text-xs font-bold uppercase tracking-wider shadow-2xs">
             <CheckCircle2 className="w-4 h-4 text-[#D97706]" />
-            <span>Imagen 4.0 Active</span>
+            <span>Nano Banana Active</span>
           </div>
 
           {/* Collection Library Button */}

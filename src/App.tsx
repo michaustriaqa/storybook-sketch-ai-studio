@@ -55,7 +55,7 @@ export default function App() {
       }, 1200);
 
       const stepTimer2 = setTimeout(() => {
-        setLoadingStep("Rendering image with model: imagen-4.0-generate-001...");
+        setLoadingStep("Rendering image with model: gemini-2.5-flash-image...");
       }, 2500);
 
       const response = await fetch('/api/generate-storybook', {
@@ -83,8 +83,8 @@ export default function App() {
         aspectRatio: data.aspectRatio,
         metadata: result.metadata,
         image: result.image || null,
-        error: result.success ? null : (result.error || "Imagen 4 generation failed."),
-        modelUsed: result.modelUsed || "imagen-4.0-generate-001",
+        error: result.success ? null : (result.error || "Image generation failed."),
+        modelUsed: result.modelUsed || "gemini-2.5-flash-image",
         createdAt: result.generatedAt || new Date().toISOString(),
       };
 
@@ -98,11 +98,11 @@ export default function App() {
     }
   };
 
-  // Retry ONLY the Imagen 4.0 rendering step for the current concept
-  const handleRetryImagen = async (conceptToRetry: StorybookConcept) => {
+  // Retry ONLY the image rendering step for the current concept using Nano Banana
+  const handleRetryImage = async (conceptToRetry: StorybookConcept) => {
     setIsRetryingImage(true);
     try {
-      const response = await fetch('/api/retry-imagen', {
+      const response = await fetch('/api/retry-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -118,7 +118,7 @@ export default function App() {
           ...conceptToRetry,
           image: result.image,
           error: null,
-          modelUsed: result.modelUsed || "imagen-4.0-generate-001",
+          modelUsed: result.modelUsed || "gemini-2.5-flash-image",
         };
         setCurrentConcept(updated);
 
@@ -134,7 +134,7 @@ export default function App() {
           ...conceptToRetry,
           image: null,
           error: result.error || "Image generation is temporarily unavailable on free tier quotas. Please wait 30–60 seconds and try again.",
-          modelUsed: result.modelUsed || "imagen-4.0-generate-001",
+          modelUsed: result.modelUsed || "gemini-2.5-flash-image",
         };
         setCurrentConcept(updated);
       }
@@ -200,13 +200,13 @@ export default function App() {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-4 py-1.5 bg-[#FEF3C7] text-[#92400E] rounded-full text-xs font-black uppercase tracking-wider border border-[#FCD34D]">
               <Sparkles className="w-3.5 h-3.5 text-[#D97706]" />
-              <span>Model Pipeline: Imagen 4.0 + Gemini Pro</span>
+              <span>Model Pipeline: Nano Banana + Gemini</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#422006] font-serif tracking-tight">
               Storybook <span className="text-[#D97706]">Sketch</span> Studio
             </h2>
             <p className="text-sm sm:text-base text-[#78350F] leading-relaxed font-medium">
-              Enter a short scene description to generate a complete storybook page concept: a custom children's illustration rendered with <strong className="font-mono text-[#D97706]">imagen-4.0-generate-001</strong>, a matching short story snippet, and a 5-tone color palette.
+              Enter a short scene description to generate a complete storybook page concept: a custom children's illustration rendered with <strong className="font-mono text-[#D97706]">gemini-2.5-flash-image</strong> (Nano Banana), a matching short story snippet, and a 5-tone color palette.
             </p>
           </div>
 
@@ -218,11 +218,11 @@ export default function App() {
             <ul className="text-xs text-[#78350F] space-y-1.5 font-bold">
               <li className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                <span>Gemini Pro: Story & Palette</span>
+                <span>Gemini: Story & Palette</span>
               </li>
               <li className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
-                <span>Imagen 4.0: Art Illustration</span>
+                <span>Nano Banana: Art Illustration</span>
               </li>
             </ul>
           </div>
@@ -261,7 +261,7 @@ export default function App() {
 
             <StorybookCard
               concept={currentConcept}
-              onRetryImagen={handleRetryImagen}
+              onRetryImage={handleRetryImage}
               onSaveConcept={handleToggleSaveConcept}
               isSaved={isCurrentSaved}
               isRetryingImage={isRetryingImage}
@@ -291,7 +291,7 @@ export default function App() {
       {/* Footer */}
       <footer className="border-t-2 border-[#FEF3C7] bg-[#FEF3C7]/40 py-6 mt-12 text-center text-xs text-[#92400E]">
         <p className="font-bold">
-          Storybook Sketch Studio &bull; Image generation powered by <strong className="font-mono text-[#D97706]">imagen-4.0-generate-001</strong> &bull; Text & Palette by Gemini
+          Storybook Sketch Studio &bull; Image generation powered by <strong className="font-mono text-[#D97706]">gemini-2.5-flash-image</strong> (Nano Banana) &bull; Text & Palette by Gemini
         </p>
       </footer>
     </div>
